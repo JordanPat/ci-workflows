@@ -1,0 +1,8 @@
+{
+  "name": "firebase-cli",
+  "private": true,
+  "version": "0.0.0",
+  "dependencies": {
+    "firebase-tools": "16.0.1"
+  }
+}

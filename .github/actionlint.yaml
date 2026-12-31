@@ -1,0 +1,6 @@
+# actionlint 1.7.12 predates GitHub's "$/" same-repository syntax.
+paths:
+  '**/*.yml':
+    ignore:
+      - 'specifying action "\$/'
+      - 'reusable workflow call "\$/'

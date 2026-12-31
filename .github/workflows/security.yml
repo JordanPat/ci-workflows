@@ -1,0 +1,69 @@
+# Known-vulnerability audit of dependencies, plus zizmor on the workflows.
+# Separate from the checks a deploy waits for, so a newly published advisory
+# can't block an urgent fix from going live.
+name: Security
+
+on:
+  workflow_call:
+    inputs:
+      npm-directory:
+        description: Folder with package-lock.json. Empty skips the npm audit.
+        type: string
+        default: ''
+      python-requirements:
+        description: Requirements file. Empty skips the Python audit.
+        type: string
+        default: ''
+      python-version:
+        type: string
+        default: '3.11'
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    if: inputs.npm-directory != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Audit npm packages
+        working-directory: ${{ inputs.npm-directory }}
+        run: npm audit --audit-level=high
+
+  python:
+    if: inputs.python-requirements != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ inputs.python-version }}
+      - name: Audit Python packages
+        env:
+          REQUIREMENTS: ${{ inputs.python-requirements }}
+        run: |
+          pipx run --spec pip-audit==2.10.1 pip-audit -r "$REQUIREMENTS"
+
+  workflows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@1e39f8d373aa54ec2f761ee0c382a90848d21b38 # v0.10.0
+        with:
+          version: 1.34.0
+          # Private repos can't upload to the Security tab without a paid plan.
+          advanced-security: false

@@ -1,0 +1,70 @@
+# Install from the lockfile, lint, test and build a Node project.
+# Holds no credentials. The build is saved as an artifact, so a deploy job can
+# ship exactly the files that were checked here.
+name: Node check
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Folder with package.json and package-lock.json
+        type: string
+        default: .
+      node-version:
+        type: string
+        default: '22'
+      build-directory:
+        description: Build output, relative to working-directory
+        type: string
+        default: dist
+      artifact-name:
+        type: string
+        default: site
+    secrets:
+      ga-measurement-id:
+        description: Optional. Empty turns analytics off.
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ inputs.node-version }}
+          package-manager-cache: false
+      - name: Install
+        run: npm ci --no-fund --no-audit
+      - name: Lint
+        run: npm run lint --if-present
+      - name: Test
+        run: npm test --if-present
+      - name: Build
+        run: npm run build
+        env:
+          # Public by design: the browser sees this ID.
+          VITE_GA_ID: ${{ secrets.ga-measurement-id }}
+          NEXT_PUBLIC_GA_ID: ${{ secrets.ga-measurement-id }}
+      - name: Stamp the build with its commit
+        env:
+          OUT: ${{ inputs.build-directory }}
+        run: |
+          test -f "$OUT/index.html" || { echo "::error::No index.html in $OUT"; exit 1; }
+          printf '{"commit":"%s","run":"%s.%s"}\n' \
+            "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$OUT/version.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: ${{ inputs.working-directory }}/${{ inputs.build-directory }}
+          if-no-files-found: error
+          retention-days: 7

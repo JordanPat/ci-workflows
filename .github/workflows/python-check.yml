@@ -1,0 +1,56 @@
+# Install pinned requirements, then lint and test a Python project.
+name: Python check
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        type: string
+        default: .
+      python-version:
+        description: Keep in step with the version production runs
+        type: string
+        required: true
+      requirements:
+        description: Space-separated files, relative to working-directory
+        type: string
+        default: requirements.txt
+      lint-command:
+        type: string
+        default: ruff check .
+      test-command:
+        type: string
+        default: pytest -q
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ inputs.python-version }}
+      - name: Install
+        env:
+          REQUIREMENTS: ${{ inputs.requirements }}
+        run: |
+          read -ra files <<< "$REQUIREMENTS"
+          for file in "${files[@]}"; do pip install -r "$file"; done
+          pip check
+      - name: Lint
+        env:
+          LINT: ${{ inputs.lint-command }}
+        run: bash -euo pipefail -c "$LINT"
+      - name: Test
+        env:
+          TEST: ${{ inputs.test-command }}
+        run: bash -euo pipefail -c "$TEST"

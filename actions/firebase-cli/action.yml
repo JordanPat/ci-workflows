@@ -1,0 +1,23 @@
+name: Install the Firebase CLI
+description: Installs the locked Firebase CLI outside the workspace, without install scripts
+
+outputs:
+  bin:
+    description: Path to the firebase executable
+    value: ${{ steps.install.outputs.bin }}
+
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        SOURCE: ${{ github.action_path }}
+      run: |
+        dir="$RUNNER_TEMP/firebase-cli"
+        mkdir -p "$dir"
+        cp "$SOURCE/package.json" "$SOURCE/package-lock.json" "$dir/"
+        npm ci --prefix "$dir" --ignore-scripts --no-fund --no-audit
+        bin="$dir/node_modules/.bin/firebase"
+        "$bin" --version
+        echo "bin=$bin" >> "$GITHUB_OUTPUT"
