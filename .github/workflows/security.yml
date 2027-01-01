@@ -17,6 +17,10 @@ on:
       python-version:
         type: string
         default: '3.11'
+      report-only:
+        description: Show audit findings as a warning instead of failing. For known backlogs.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -36,7 +40,12 @@ jobs:
           package-manager-cache: false
       - name: Audit npm packages
         working-directory: ${{ inputs.npm-directory }}
-        run: npm audit --audit-level=high
+        env:
+          REPORT_ONLY: ${{ inputs.report-only }}
+        run: |
+          npm audit --audit-level=high && exit 0
+          [ "$REPORT_ONLY" = true ] || exit 1
+          echo "::warning::npm audit found high or critical vulnerabilities (report-only)"
 
   python:
     if: inputs.python-requirements != ''
@@ -51,9 +60,14 @@ jobs:
           python-version: ${{ inputs.python-version }}
       - name: Audit Python packages
         env:
+          REPORT_ONLY: ${{ inputs.report-only }}
           REQUIREMENTS: ${{ inputs.python-requirements }}
         run: |
-          pipx run --spec pip-audit==2.10.1 pip-audit -r "$REQUIREMENTS"
+          # Resolve with the project's Python, not the runner's default one.
+          pipx run --python "$(command -v python)" --spec pip-audit==2.10.1 \
+            pip-audit -r "$REQUIREMENTS" && exit 0
+          [ "$REPORT_ONLY" = true ] || exit 1
+          echo "::warning::pip-audit found known vulnerabilities (report-only)"
 
   workflows:
     runs-on: ubuntu-24.04
